@@ -456,6 +456,16 @@ extern "C" {
 #define NO_HMAC
 #endif
 
+/* SRAM PUF (BCH fuzzy extractor).  Enabled with --define=WOLF_PUF (PUF=1
+ * build, which also turns on HKDF).  WOLFSSL_PUF_TEST lets the test inject a
+ * synthetic SRAM image with wc_PufSetTestData(). */
+#ifdef WOLF_PUF
+#undef  WOLFSSL_PUF
+#define WOLFSSL_PUF
+#undef  WOLFSSL_PUF_TEST
+#define WOLFSSL_PUF_TEST
+#endif
+
 /* ChaCha20-Poly1305 AEAD (RFC 8439).  Enabled with --define=WOLF_CHACHA. */
 #ifdef WOLF_CHACHA
 #undef  HAVE_CHACHA
@@ -619,9 +629,12 @@ extern long my_time(long* t);
  * Hash-DRBG.  This exercises the real DRBG code path (what a production build
  * with a TRNG would use) and lets random_test pass - but the seed is NOT
  * random, so this is DEV/TEST ONLY and MUST NOT be shipped.  Build with
- * ENTROPY=1 for the real source. */
+ * ENTROPY=1 for the real source.  random.c refuses the test seed unless
+ * WOLFSSL_ACCEPT_WEAK_ENTROPY acknowledges it. */
 #undef  WOLFSSL_GENSEED_FORTEST
 #define WOLFSSL_GENSEED_FORTEST
+#undef  WOLFSSL_ACCEPT_WEAK_ENTROPY
+#define WOLFSSL_ACCEPT_WEAK_ENTROPY
 #endif
 
 /* Run every self-test to completion and report each, so macro_test (a 16-bit
