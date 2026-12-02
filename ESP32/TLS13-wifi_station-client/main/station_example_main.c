@@ -167,7 +167,7 @@ int set_time() {
     /* ideally, we'd like to set time from network,
     ** but let's set a default time, just in case
     */
-    struct tm timeinfo;
+    struct tm timeinfo = { 0 }; /* tm_isdst and the rest zeroed for mktime */
     timeinfo.tm_year = 2022 - 1900;
     timeinfo.tm_mon = 3;
     timeinfo.tm_mday = 15;
