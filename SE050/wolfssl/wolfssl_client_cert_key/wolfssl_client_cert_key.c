@@ -300,12 +300,13 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
 
     /* Write example certs/keys to SE050, only if SE050 config was set */
     if (ret == WOLFSSL_SUCCESS) {
+        /* Set before the result is known. A failed write can still leave the
+         * private key, or part of the certificate, in the SE050, and the
+         * erase at the end has to remove it. */
+        credentialsStored = 1;
         if (write_certs_keys_to_se050() != 0) {
             LOG_E("Failed to write certs/keys to SE050");
             ret = WOLFSSL_FAILURE;
-        }
-        else {
-            credentialsStored = 1;
         }
     }
 
