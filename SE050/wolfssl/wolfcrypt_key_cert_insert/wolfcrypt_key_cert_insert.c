@@ -84,6 +84,8 @@ static int se050_verify_ecc_sig_rs(const char* sigR, const char* sigS,
 {
     int ret = 0;
     int res = 0;
+    int eccInit = 0;
+    int freeRet = 0;
     byte eccSig[ECC_MAX_SIG_SIZE];
     word32 eccSigSz;
     ecc_key eccKey;
@@ -105,6 +107,8 @@ static int se050_verify_ecc_sig_rs(const char* sigR, const char* sigS,
         ret = wc_ecc_init(&eccKey);
         if (ret != 0) {
             LOG_I("wc_ecc_init error, ret = %d\n", ret);
+        } else {
+            eccInit = 1;
         }
     }
 
@@ -127,17 +131,22 @@ static int se050_verify_ecc_sig_rs(const char* sigR, const char* sigS,
 
     if (ret == 0) {
         if (res != 1) {
+            /* The verify operation ran, but the signature is not valid */
             LOG_I("ECDSA verify failed!\n");
+            ret = SIG_VERIFY_E;
         } else {
             LOG_I("ECDSA verify success!\n");
         }
     }
 
-    /* Free ECC key and RNG */
-    if (ret == 0) {
-        ret = wc_ecc_free(&eccKey);
-        if (ret != 0) {
-            LOG_I("wc_ecc_free error, ret = %d\n", ret);
+    /* Free ECC key if it was initialized, keeping any earlier error */
+    if (eccInit) {
+        freeRet = wc_ecc_free(&eccKey);
+        if (freeRet != 0) {
+            LOG_I("wc_ecc_free error, ret = %d\n", freeRet);
+            if (ret == 0) {
+                ret = freeRet;
+            }
         }
     }
 
