@@ -415,8 +415,13 @@ static int read_certs_from_se050(void)
         XFREE(tmp, NULL, DYNAMIC_TYPE_TMP_BUFFER);
     }
 
+    /* Any failure above is an error, including a cert that was read back
+     * successfully but differs from the original in size or content. ret
+     * cannot be used directly, it still holds the last read result. */
     if (err == 0) {
         ret = 0;
+    } else {
+        ret = -1;
     }
 
     return ret;
