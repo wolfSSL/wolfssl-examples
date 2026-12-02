@@ -222,7 +222,7 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
     sss_session_t *pSession = (sss_session_t*)&pCtx->session;
     sss_key_store_t *pKeyStore = (sss_key_store_t*)&pCtx->ks;
 
-    int sockfd;
+    int sockfd = -1;
     int ret = WOLFSSL_SUCCESS;
     int credentialsStored = 0;
     int privateKeyId = 0;
@@ -491,7 +491,9 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
     wolfSSL_free(ssl);
     wolfSSL_CTX_free(ctx);
     wolfSSL_Cleanup();
-    close(sockfd);
+    if (sockfd >= 0) {
+        close(sockfd);
+    }
 
 #if EXAMPLE_READ_CERT_FROM_SE050 == 1
     if (tmpCert != NULL) {
