@@ -27,14 +27,15 @@
  * by default is compiled as part of the wolfSSL package. Example server
  * should be started with:
  *
- * RSA certs/keys (default for wolfSSL example server):
- *
- * $ ./examples/server/server
- *
- * ECC certs/keys:
+ * ECC certs/keys (default for this example):
  *
  * $ ./examples/server/server -c ./certs/server-ecc.pem -k ./certs/ecc-key.pem \
  *     -A ./certs/client-ecc-cert.pem
+ *
+ * RSA certs/keys (default for wolfSSL example server, EXAMPLE_USE_RSA set to
+ * 1 below):
+ *
+ * $ ./examples/server/server
  */
 
 #ifdef __cplusplus
@@ -80,9 +81,16 @@ static const char httpGetMsg[] = "GET /index.html HTTP/1.0\r\n\r\n";
 #define KEYID_ECC_PRIVATE  0x00005005 /* stores ecc_clikey_der_256 */
 #define KEYID_ECC_CERT     0x00005006 /* stores cliecc_cert_der_256 */
 
-/* Use RSA or ECC certs/keys with this example. Default is RSA, but set to
- * 0 to use ECC certs/keys (KEYID_ECC_PRIVATE/KEYID_ECC_CERT) instead. */
-#define EXAMPLE_USE_RSA 1
+/* Use RSA or ECC certs/keys with this example. Default is ECC, but set to
+ * 1 to use RSA certs/keys (KEYID_RSA_PRIVATE/KEYID_RSA_CERT) instead.
+ *
+ * wolfSSL cannot make an RSA-PSS signature with an RSA private key that is
+ * held in the SE050. RSA-PSS is what TLS 1.3 uses to authenticate an RSA
+ * client certificate, and TLS 1.2 uses it too when it is compiled in. The RSA
+ * option therefore needs wolfSSL built without RSA-PSS and TLS 1.3
+ * (--disable-rsapss --disable-tls13), otherwise wolfSSL_connect() fails with
+ * BAD_PADDING_E (-193). */
+#define EXAMPLE_USE_RSA 0
 
 /* Define to 1 to extract and load client certificate from SE050 key ID.
  * This example already loads the client certificate from C array / buffer
