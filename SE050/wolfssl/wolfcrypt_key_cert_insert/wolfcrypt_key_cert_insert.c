@@ -188,14 +188,16 @@ static int write_certs_keys_to_se050(void)
     }
 
     /* Insert RSA certificate */
-    ret = wc_se050_insert_binary_object(KEYID_RSA_CERT,
-                                        server_cert_der_2048,
-                                        sizeof_server_cert_der_2048);
-    if (ret != 0) {
-        LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
-    } else {
-        LOG_I("Inserted RSA certificate into SE050 key ID: 0x%08x\n",
-              KEYID_RSA_CERT);
+    if (ret == 0) {
+        ret = wc_se050_insert_binary_object(KEYID_RSA_CERT,
+                                            server_cert_der_2048,
+                                            sizeof_server_cert_der_2048);
+        if (ret != 0) {
+            LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
+        } else {
+            LOG_I("Inserted RSA certificate into SE050 key ID: 0x%08x\n",
+                  KEYID_RSA_CERT);
+        }
     }
 
     /* Extract RSA public key from cert DER */
@@ -256,23 +258,28 @@ static int write_certs_keys_to_se050(void)
     }
 
     /* Insert ECC private key */
-    ret = wc_se050_ecc_insert_private_key(KEYID_ECC_PRIVATE, ecc_key_der_256,
-                                          sizeof_ecc_key_der_256);
-    if (ret != 0) {
-        LOG_I("Error in se050_ecc_insert_private_key, ret = %d\n", ret);
-    } else {
-        LOG_I("Inserted ECC private key into SE050 key ID: 0x%08x\n",
-              KEYID_ECC_PRIVATE);
+    if (ret == 0) {
+        ret = wc_se050_ecc_insert_private_key(KEYID_ECC_PRIVATE,
+                                              ecc_key_der_256,
+                                              sizeof_ecc_key_der_256);
+        if (ret != 0) {
+            LOG_I("Error in se050_ecc_insert_private_key, ret = %d\n", ret);
+        } else {
+            LOG_I("Inserted ECC private key into SE050 key ID: 0x%08x\n",
+                  KEYID_ECC_PRIVATE);
+        }
     }
 
     /* Insert ECC certificate */
-    ret = wc_se050_insert_binary_object(KEYID_ECC_CERT, serv_ecc_der_256,
-                                        sizeof_serv_ecc_der_256);
-    if (ret != 0) {
-        LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
-    } else {
-        LOG_I("Inserted ECC certificate into SE050 key ID: 0x%08x\n",
-              KEYID_ECC_CERT);
+    if (ret == 0) {
+        ret = wc_se050_insert_binary_object(KEYID_ECC_CERT, serv_ecc_der_256,
+                                            sizeof_serv_ecc_der_256);
+        if (ret != 0) {
+            LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
+        } else {
+            LOG_I("Inserted ECC certificate into SE050 key ID: 0x%08x\n",
+                  KEYID_ECC_CERT);
+        }
     }
 
     /* Extract ECC public key from cert DER */
