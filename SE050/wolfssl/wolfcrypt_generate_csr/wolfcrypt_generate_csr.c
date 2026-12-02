@@ -137,6 +137,9 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
         strncpy(req.subject.commonName, "www.example.com", CTC_NAME_SIZE);
         strncpy(req.subject.email, "info@example.com", CTC_NAME_SIZE);
         req.version = 0;
+        /* wc_InitCert() defaults to an RSA signature type, the key here is
+         * ECC. wolfSSL rejects a signature type that does not match the key */
+        req.sigType = CTC_SHA256wECDSA;
 
         ret = wc_MakeCertReq_ex(&req, der, sizeof(der), ECC_TYPE,
                                 (void*)&ecc);
