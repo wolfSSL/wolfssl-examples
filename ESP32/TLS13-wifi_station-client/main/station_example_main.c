@@ -277,7 +277,7 @@ void wifi_init_sta(void)
 
 int tls_smp_client_task() {
     int ret = WOLFSSL_SUCCESS; /* assume success until proven wrong */
-    int sockfd = 0; /* the socket that will carry our secure connection */
+    int sockfd = SOCKET_INVALID; /* the socket that will carry our secure connection */
     struct sockaddr_in servAddr;
     const int BUFF_SIZE = 256;
     char buff[BUFF_SIZE];
@@ -335,6 +335,10 @@ int tls_smp_client_task() {
             ret = WOLFSSL_FAILURE;
             ESP_LOGE(TAG, "ERROR: invalid address\n");
         }
+    }
+    else if (ip4_addr == NULL) {
+        /* gethostbyname() failed above */
+        ret = WOLFSSL_FAILURE;
     }
     else {
         servAddr.sin_addr.s_addr = ip4_addr->addr;
