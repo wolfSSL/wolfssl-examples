@@ -71,6 +71,8 @@
 #define TLS_SMP_CLIENT_TASK_PRIORITY     8
 
 #define TLS_SMP_TARGET_HOST              "192.168.75.55"
+/* The name the server certificate must carry (the test cert has example.com) */
+#define TLS_SMP_SERVER_NAME              "example.com"
 
 
 /* include certificates. Note that there is an experiation date! 
@@ -596,6 +598,15 @@ int tls_smp_client_task() {
     else {
         /* a prior error occured */
         WOLFSSL_ERROR_MSG("skipping wolfSSL_set_fd\n");
+    }
+
+    /* Accept only a server certificate issued to TLS_SMP_SERVER_NAME,
+     * not any certificate that chains to CA_FILE. */
+    if (ret == WOLFSSL_SUCCESS) {
+        ret = wolfSSL_check_domain_name(ssl, TLS_SMP_SERVER_NAME);
+        if (ret != WOLFSSL_SUCCESS) {
+            WOLFSSL_ERROR_MSG("ERROR: wolfSSL_check_domain_name failed\n");
+        }
     }
 
 
