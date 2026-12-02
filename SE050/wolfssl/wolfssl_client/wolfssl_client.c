@@ -249,7 +249,9 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
     wolfSSL_Cleanup();
     close(sockfd);
 
-    if (ret == WOLFSSL_FAILURE) {
+    /* Anything other than WOLFSSL_SUCCESS is a failure, wolfSSL_connect()
+     * for one returns WOLFSSL_FATAL_ERROR and not WOLFSSL_FAILURE. */
+    if (ret != WOLFSSL_SUCCESS) {
         status = kStatus_SSS_Fail;
     }
 

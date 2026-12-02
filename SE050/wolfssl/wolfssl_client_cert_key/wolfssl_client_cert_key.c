@@ -503,17 +503,18 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
     }
 #endif
 
-    /* Erase example certs/keys from SE050 if stored */
+    /* Erase example certs/keys from SE050 if stored. A successful erase
+     * must not clear an earlier failure held in ret. */
     if (credentialsStored) {
-        ret = erase_certs_keys_from_se050();
-        if (ret != 0) {
+        if (erase_certs_keys_from_se050() != 0) {
             LOG_E("Error erasing certs/keys from SE050");
-        } else {
-            ret = WOLFSSL_SUCCESS;
+            ret = WOLFSSL_FAILURE;
         }
     }
 
-    if (ret == WOLFSSL_FAILURE) {
+    /* Anything other than WOLFSSL_SUCCESS is a failure, wolfSSL_connect()
+     * for one returns WOLFSSL_FATAL_ERROR and not WOLFSSL_FAILURE. */
+    if (ret != WOLFSSL_SUCCESS) {
         status = kStatus_SSS_Fail;
     }
 
