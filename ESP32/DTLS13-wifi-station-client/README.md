@@ -61,6 +61,14 @@ idf.py save-defconfig
 
 Press `Ctrl+]` to exit `idf.py monitor`. See [additional monitor keyboard commands](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/tools/idf-monitor.html).
 
+## Credentials
+
+The trusted CA comes from `wolfssl/certs_test.h` (see `CTX_CA_CERT` in
+`user_settings.h`): its private key is public, so anyone can sign a server
+certificate this client accepts. Replace it with your own CA before using this
+code outside a demo, and set `TLS_SMP_SERVER_NAME` in `client-dtls13.h` to
+your server's name.
+
 ## Other Examples:
 
 For examples, see:

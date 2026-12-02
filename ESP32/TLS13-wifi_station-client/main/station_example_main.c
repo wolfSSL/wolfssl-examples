@@ -76,6 +76,8 @@
 #define TLS_SMP_CLIENT_TASK_PRIORITY     8
 
 #define TLS_SMP_TARGET_HOST              "192.168.25.114"
+/* The name the server certificate must carry (the test cert has example.com) */
+#define TLS_SMP_SERVER_NAME              "example.com"
 
 
 /* include certificates. Note that there is an experiation date!
@@ -167,7 +169,7 @@ int set_time() {
     /* ideally, we'd like to set time from network,
     ** but let's set a default time, just in case
     */
-    struct tm timeinfo;
+    struct tm timeinfo = { 0 }; /* tm_isdst and the rest zeroed for mktime */
     timeinfo.tm_year = 2022 - 1900;
     timeinfo.tm_mon = 3;
     timeinfo.tm_mday = 15;
@@ -277,7 +279,7 @@ void wifi_init_sta(void)
 
 int tls_smp_client_task() {
     int ret = WOLFSSL_SUCCESS; /* assume success until proven wrong */
-    int sockfd = 0; /* the socket that will carry our secure connection */
+    int sockfd = SOCKET_INVALID; /* the socket that will carry our secure connection */
     struct sockaddr_in servAddr;
     const int BUFF_SIZE = 256;
     char buff[BUFF_SIZE];
@@ -335,6 +337,10 @@ int tls_smp_client_task() {
             ret = WOLFSSL_FAILURE;
             ESP_LOGE(TAG, "ERROR: invalid address\n");
         }
+    }
+    else if (ip4_addr == NULL) {
+        /* gethostbyname() failed above */
+        ret = WOLFSSL_FAILURE;
     }
     else {
         servAddr.sin_addr.s_addr = ip4_addr->addr;
@@ -728,6 +734,15 @@ int tls_smp_client_task() {
     else {
         /* a prior error occurred */
         ESP_LOGE(TAG, "skipping wolfSSL_set_fd\n");
+    }
+
+    /* Accept only a server certificate issued to TLS_SMP_SERVER_NAME,
+     * not any certificate that chains to CA_FILE. */
+    if (ret == WOLFSSL_SUCCESS) {
+        ret = wolfSSL_check_domain_name(ssl, TLS_SMP_SERVER_NAME);
+        if (ret != WOLFSSL_SUCCESS) {
+            ESP_LOGE(TAG, "ERROR: wolfSSL_check_domain_name failed\n");
+        }
     }
 
 
