@@ -36,6 +36,13 @@ $ cd <wolfssl_directory>
 $ ./configure --with-se050 --enable-certgen --disable-examples CFLAGS="-DSIZEOF_LONG_LONG=8 -DSE050_KEYID_START=0x0000FFFF -DWOLFSSL_SE050_NO_TRNG -DWOLF_PRIVATE_KEY_ID"
 ```
 
+`-DSE050_KEYID_START=0x0000FFFF` is also required. This demo stores the client
+key and certificate at key IDs `0x5002` and `0x5003` (RSA) or `0x5005` and
+`0x5006` (ECC), and wolfSSL only allows keys and certificates to be inserted
+at key IDs below `SE050_KEYID_START`, which defaults to 100. With the default
+the demo fails when writing the credentials to the SE050 (error -173). See the
+parent [README.md](../../README.md) for details.
+
 Compiling the middleware will also compile this demo application:
 
 ```
