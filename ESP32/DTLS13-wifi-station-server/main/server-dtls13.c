@@ -380,10 +380,9 @@ WOLFSSL_ESP_TASK dtls13_smp_server_task(void *pvParameters)
         showConnInfo(ssl);
         while (1) {
             if ((recvLen = wolfSSL_read(ssl, buff, sizeof(buff)-1)) > 0) {
+                buff[recvLen] = '\0';
                 ESP_LOGI(TAG, "wolfSSL_read heard %d bytes:\n\n"
                               "%s", recvLen, buff);
-
-                buff[recvLen] = '\0';
             }
             else if (recvLen <= 0) {
                 err = wolfSSL_get_error(ssl, 0);
