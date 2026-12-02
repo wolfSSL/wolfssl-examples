@@ -13,6 +13,7 @@ The default build runs a KAT suite plus `wolfcrypt_test` and (optionally) `bench
 - ML-KEM-768 (FIPS 203) keygen/encap/decap round-trip (`MLKEM=1`)
 - AES-128/192/256 CBC/CTR/CFB/GCM (`AES=1`); AES-CMAC, AES-CCM, AES-GMAC (`AESEXTRA=1`); hardware-accelerated AES-ECB/CBC/CTR on the on-chip AESA block (`HWAES=1`)
 - HMAC-SHA256 + HKDF (`HKDF=1`)
+- SRAM PUF fuzzy extractor (BCH + HKDF) on a synthetic SRAM image: enroll, reconstruct with up to `t` bit flips per codeword, reject at `t+1` (`PUF=1`)
 - ChaCha20-Poly1305 AEAD + Poly1305 (`CHACHA=1`)
 - X25519 + Ed25519 (`X25519=1`)
 - ECDSA + ECDH over SECP256R1 via SP math (`ECC=1`)
@@ -99,6 +100,7 @@ Each is `make <NAME>=1` (default 0 unless noted), additive on top of the default
 | `HWAES=1` | Offload AES-ECB/CBC/CTR to the on-chip AESA accelerator via crypto callbacks (implies the AES core). See "Hardware AES" below |
 | `X25519=1` | Curve25519 (X25519) + Ed25519 |
 | `HKDF=1` | HMAC + HKDF (RFC 2104 / RFC 5869) |
+| `PUF=1` | SRAM PUF fuzzy extractor on a synthetic SRAM image (implies `HKDF=1`). `PUF_T=7\|10\|13\|15` selects the BCH profile and `PUF_CW=<n>` the codeword count. The C28x boot ROM zeroes all RAM at power-on, so the part has no physical SRAM PUF source |
 | `CHACHA=1` | ChaCha20-Poly1305 AEAD (RFC 8439) |
 | `ENTROPY=1` | Real oscillator-jitter entropy source (DCC/INTOSC vs PLL) in place of the dev-only test seed. See "RNG and entropy" below |
 | `ENTROPY_PROBE=1` | Raw entropy characterization image: dumps unconditioned samples over SCI for host analysis, runs no crypto |

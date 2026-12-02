@@ -200,6 +200,24 @@ ifeq ($(X448),1)
     $(WOLFROOT)/wolfcrypt/src/ge_448.c
 endif
 
+# PUF=1 adds the SRAM PUF (BCH fuzzy extractor + HKDF key derivation) on a
+# synthetic SRAM image (WOLFSSL_PUF_TEST).  PUF_T selects the BCH profile
+# (7, 10, 13 or 15) and PUF_CW the codeword count; both default to the library
+# defaults.  Implies HKDF=1.
+PUF ?= 0
+ifeq ($(PUF),1)
+  override HKDF := 1
+  CFLAGS  += --define=WOLF_PUF
+  ifneq ($(PUF_T),)
+    CFLAGS += --define=WC_PUF_BCH_T=$(PUF_T)
+  endif
+  ifneq ($(PUF_CW),)
+    CFLAGS += --define=WC_PUF_NUM_CODEWORDS=$(PUF_CW)
+  endif
+  WC_SRCS += \
+    $(WOLFROOT)/wolfcrypt/src/puf.c
+endif
+
 # HKDF=1 adds HMAC + HKDF (RFC 2104 / RFC 5869) on top of the SHA-2/3 hashes.
 HKDF ?= 0
 ifeq ($(HKDF),1)
@@ -384,7 +402,7 @@ ifeq ($(SHA2)$(SHA3),11)
 $(error SHA2=1 and SHA3=1 are separate images - build them one at a time)
 endif
 SHA_EXAMPLE_CONFLICTS := ECC MLKEM FASTVERIFY SECUREBOOT PRECOMPA MLDSA AES \
-  X25519 X448 HKDF CHACHA AESEXTRA HWAES RSA SHA1 RSASIGN DH SIGN BENCH \
+  X25519 X448 HKDF PUF CHACHA AESEXTRA HWAES RSA SHA1 RSASIGN DH SIGN BENCH \
   MEMPROF ENTROPY ENTROPY_PROBE
 ifneq ($(strip $(foreach t,$(SHA_EXAMPLE_CONFLICTS),$(filter-out 0,$($(t))))),)
 $(error SHA2=1 / SHA3=1 are standalone images - build them without other toggles)

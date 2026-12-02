@@ -77,6 +77,10 @@
 #include <wolfssl/wolfcrypt/hmac.h>
 #include <wolfssl/wolfcrypt/kdf.h>
 #endif
+#ifdef WOLF_PUF
+#include <wolfssl/wolfcrypt/puf.h>
+#include <wolfssl/wolfcrypt/hash.h>
+#endif
 #ifdef WOLF_CHACHA
 #include <wolfssl/wolfcrypt/chacha20_poly1305.h>
 #endif
@@ -2472,6 +2476,117 @@ static void wolf_hkdf_test(void)
 }
 #endif /* WOLF_HKDF */
 
+#ifdef WOLF_PUF
+/* Large PUF state lives in .ebss, not on the 16-bit-SP stack. */
+static wc_PufCtx puf_ctx;
+static byte puf_img[WC_PUF_RAW_BYTES];
+static byte puf_helper[WC_PUF_HELPER_BYTES];
+
+static void puf_hex(const char* name, const byte* b, int len)
+{
+    int i;
+    printf("%s: ", name);
+    for (i = 0; i < len; i++)
+        printf("%02x", (unsigned)(b[i] & 0xFF));
+    printf("\r\n");
+}
+
+/* Flip 'count' bits, 7 apart, in each 128-bit block of the raw image. */
+static void puf_flip(byte* img, int count)
+{
+    int blk, i;
+    for (blk = 0; blk < WC_PUF_NUM_CODEWORDS; blk++) {
+        for (i = 0; i < count; i++) {
+            long bitPos = ((long)blk * 128) + (i * 7);
+            img[bitPos / 8] ^= (byte)(1 << (7 - (int)(bitPos % 8)));
+        }
+    }
+}
+
+/* Reconstruct from a raw image; 0 only when identity and key both come out. */
+static int puf_recon(const byte* img, byte* id, byte* key)
+{
+    static const char info[] = "wolfPUF-c28x";
+    int r = wc_PufInit(&puf_ctx);
+    if (r == 0) r = wc_PufSetTestData(&puf_ctx, img, WC_PUF_RAW_BYTES);
+    if (r == 0) r = wc_PufReadSram(&puf_ctx, img, WC_PUF_RAW_BYTES);
+    if (r == 0) r = wc_PufReconstruct(&puf_ctx, puf_helper,
+                                      (word32)sizeof(puf_helper));
+    if (r == 0) r = wc_PufGetIdentity(&puf_ctx, id, WC_PUF_ID_SZ);
+    if (r == 0) r = wc_PufDeriveKey(&puf_ctx, (const byte*)info,
+                                    (word32)(sizeof(info) - 1), key,
+                                    WC_PUF_KEY_SZ);
+    return r;
+}
+
+/* Synthetic-SRAM PUF: enroll, then reconstruct clean, at t flips per codeword
+ * (must match) and at t+1 flips (must not reproduce the enrolled identity).
+ * The identity, key and helper digest are printed so a host run of the same
+ * image can be compared octet for octet. */
+static void wolf_puf_test(void)
+{
+    static const char info[] = "wolfPUF-c28x";
+    byte id0[WC_PUF_ID_SZ], key0[WC_PUF_KEY_SZ];
+    byte id1[WC_PUF_ID_SZ], key1[WC_PUF_KEY_SZ];
+    byte dig[32];
+    int m, n, k, t, cw, r;
+    word32 i;
+    double tEnroll = 0.0, tRecon;
+
+    r = wc_PufGetParams(&m, &n, &k, &t, &cw);
+    printf("PUF params: BCH(%d,%d,t=%d) codewords=%d raw=%d helper=%d\r\n",
+        n, k, t, cw, (int)WC_PUF_RAW_BYTES, (int)WC_PUF_HELPER_BYTES);
+
+    for (i = 0; i < (word32)WC_PUF_RAW_BYTES; i++)
+        puf_img[i] = (byte)(((i * 167UL + 13UL) ^ (i << 3)) & 0xFF);
+
+    if (r == 0) r = wc_PufInit(&puf_ctx);
+    if (r == 0) r = wc_PufSetTestData(&puf_ctx, puf_img, WC_PUF_RAW_BYTES);
+    if (r == 0) r = wc_PufReadSram(&puf_ctx, puf_img, WC_PUF_RAW_BYTES);
+    if (r == 0) {
+        (void)current_time(1);
+        r = wc_PufEnroll(&puf_ctx);
+        tEnroll = current_time(0);
+    }
+    if (r == 0) r = wc_PufGetHelperData(&puf_ctx, puf_helper,
+                                        (word32)sizeof(puf_helper));
+    if (r == 0) r = wc_PufGetIdentity(&puf_ctx, id0, sizeof(id0));
+    if (r == 0) r = wc_PufDeriveKey(&puf_ctx, (const byte*)info,
+                                    (word32)(sizeof(info) - 1), key0,
+                                    sizeof(key0));
+    if (r == 0) r = wc_Sha256Hash(puf_helper, (word32)sizeof(puf_helper), dig);
+    printf("PUF enroll: %s (r=%d, %.2f ms)\r\n", (r == 0) ? "PASS" : "FAIL",
+        r, tEnroll * 1000.0);
+    if (r != 0)
+        return;
+    puf_hex("PUF identity", id0, (int)sizeof(id0));
+    puf_hex("PUF key", key0, (int)sizeof(key0));
+    puf_hex("PUF helper sha256", dig, (int)sizeof(dig));
+
+    (void)current_time(1);
+    r = puf_recon(puf_img, id1, key1);
+    tRecon = current_time(0);
+    printf("PUF reconstruct (clean): %s (r=%d, %.2f ms incl. key derivation)"
+        "\r\n", (r == 0 && XMEMCMP(id0, id1, sizeof(id0)) == 0 &&
+         XMEMCMP(key0, key1, sizeof(key0)) == 0) ? "PASS" : "FAIL", r,
+        tRecon * 1000.0);
+
+    puf_flip(puf_img, t);
+    r = puf_recon(puf_img, id1, key1);
+    printf("PUF reconstruct (t flips): %s (r=%d)\r\n",
+        (r == 0 && XMEMCMP(id0, id1, sizeof(id0)) == 0 &&
+         XMEMCMP(key0, key1, sizeof(key0)) == 0) ? "PASS" : "FAIL", r);
+    puf_flip(puf_img, t);
+
+    puf_flip(puf_img, t + 1);
+    r = puf_recon(puf_img, id1, key1);
+    printf("PUF reject (t+1 flips): %s (r=%d)\r\n",
+        (r != 0 || XMEMCMP(id0, id1, sizeof(id0)) != 0) ? "PASS" : "FAIL", r);
+
+    wc_PufZeroize(&puf_ctx);
+}
+#endif /* WOLF_PUF */
+
 #ifdef WOLF_CHACHA
 static void wolf_poly1305_test(void)
 {
@@ -2929,6 +3044,11 @@ int main(void)
     printf("\r\n--- HMAC-SHA256 + HKDF-SHA256 ---\r\n");
     wolf_hkdf_test();
 #endif /* WOLF_HKDF */
+
+#ifdef WOLF_PUF
+    printf("\r\n--- SRAM PUF (synthetic SRAM) ---\r\n");
+    wolf_puf_test();
+#endif /* WOLF_PUF */
 
 #ifdef WOLF_CHACHA
     printf("\r\n--- ChaCha20-Poly1305 AEAD (RFC 8439) ---\r\n");
