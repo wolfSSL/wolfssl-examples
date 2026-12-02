@@ -271,15 +271,15 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
     wolfSSL_Init();
     wolfSSL_Debugging_ON();
 
-    /* Write example certs/keys to SE050 */
-    ret = write_certs_keys_to_se050();
-    if (ret != 0) {
-        LOG_E("Failed to write certs/keys to SE050");
-        ret = WOLFSSL_FAILURE;
-    }
-    else {
-        credentialsStored = 1;
-        ret = WOLFSSL_SUCCESS;
+    /* Write example certs/keys to SE050, only if SE050 config was set */
+    if (ret == WOLFSSL_SUCCESS) {
+        if (write_certs_keys_to_se050() != 0) {
+            LOG_E("Failed to write certs/keys to SE050");
+            ret = WOLFSSL_FAILURE;
+        }
+        else {
+            credentialsStored = 1;
+        }
     }
 
     /* Create and set up socket */
