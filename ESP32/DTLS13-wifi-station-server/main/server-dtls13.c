@@ -119,6 +119,7 @@ WOLFSSL_ESP_TASK dtls13_smp_server_task(void *pvParameters)
     int           recvLen = 0;    /* length of message */
     int           ip_protocol = 0;
     int           ret;
+    int           timedOut = 0;   /* the last recvfrom() hit a timeout */
 
     ESP_LOGI(TAG, "Init Stack: %d words", TLS_SMP_SERVER_TASK_WORDS);
     ShowStackInfo("Begin Stack");
@@ -308,7 +309,11 @@ WOLFSSL_ESP_TASK dtls13_smp_server_task(void *pvParameters)
                                         - (uxTaskGetStackHighWaterMark(NULL)));
     ShowStackInfo("While Stack");
     while (1) {
-        ESP_LOGI(TAG, "\n\nAwaiting client connection on port %d\n", SERV_PORT);
+        if (!timedOut) {
+            ESP_LOGI(TAG, "\n\nAwaiting client connection on port %d\n",
+                          SERV_PORT);
+        }
+        timedOut = 0;
 
         cliLen = sizeof(cliaddr);
         ret = (int)recvfrom(listenfd,
@@ -318,12 +323,22 @@ WOLFSSL_ESP_TASK dtls13_smp_server_task(void *pvParameters)
                            );
 
         if (ret < 0) {
+            if ((errno == EAGAIN) || (errno == EWOULDBLOCK)) {
+                /* A receive timeout, such as the one wolfSSL leaves on
+                 * listenfd after a failed handshake: keep waiting. */
+                timedOut = 1;
+                continue;
+            }
             ESP_LOGE(TAG, "ERROR during recvfrom()");
             goto cleanup;
         }
         else if (ret == 0) {
-            ESP_LOGE(TAG, "recvfrom zero return\n");
-            goto cleanup;
+            /* An empty datagram: drop it, as MSG_PEEK left it queued. */
+            ESP_LOGW(TAG, "recvfrom zero return, dropping empty datagram\n");
+            cliLen = sizeof(cliaddr);
+            (void)recvfrom(listenfd, (char *)&buff, sizeof(buff), 0,
+                           (struct sockaddr*)&cliaddr, &cliLen);
+            continue;
         }
 
         /* Create the WOLFSSL Object */
@@ -360,7 +375,7 @@ WOLFSSL_ESP_TASK dtls13_smp_server_task(void *pvParameters)
             err = wolfSSL_get_error(ssl, 0);
             ESP_LOGE(TAG, "error = %d, %s\n", err, wolfSSL_ERR_reason_error_string(err));
             ESP_LOGE(TAG, "SSL_accept failed.\n");
-            goto cleanup;
+            goto next_peer;
         }
         showConnInfo(ssl);
         while (1) {
@@ -378,7 +393,7 @@ WOLFSSL_ESP_TASK dtls13_smp_server_task(void *pvParameters)
                 ESP_LOGE(TAG, "error = %d, %s\n",
                                err, wolfSSL_ERR_reason_error_string(err));
                 ESP_LOGE(TAG, "SSL_read failed.\n");
-                goto cleanup;
+                goto next_peer;
             }
             ESP_LOGI(TAG, "Sending reply (check client for this text): %s",
                            ack);
@@ -387,7 +402,7 @@ WOLFSSL_ESP_TASK dtls13_smp_server_task(void *pvParameters)
                 ESP_LOGE(TAG, "error = %d, %s\n",
                                err, wolfSSL_ERR_reason_error_string(err));
                 ESP_LOGE(TAG, "wolfSSL_write failed.\n");
-                goto cleanup;
+                goto next_peer;
             }
             ESP_LOGI(TAG, "Sending complete. Waiting for next message...");
         }
@@ -407,6 +422,9 @@ WOLFSSL_ESP_TASK dtls13_smp_server_task(void *pvParameters)
                            err, wolfSSL_ERR_reason_error_string(err));
             ESP_LOGE(TAG, "wolfSSL_shutdown failed\n");
         }
+
+next_peer:
+        /* A failure with one peer must not stop the server for the others. */
         wolfSSL_free(ssl);
         ssl = NULL;
 
