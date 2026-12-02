@@ -442,50 +442,71 @@ static int read_certs_from_se050(void)
 static int erase_certs_keys_from_se050(void)
 {
     int ret = 0;
+    int firstErr = 0;
 
     ret = wc_se050_erase_object(KEYID_RSA_PRIVATE);
     if (ret != 0) {
         LOG_I("Failed to erase RSA private key, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased RSA private key, key ID: 0x%08x\n", KEYID_RSA_PRIVATE);
     }
     ret = wc_se050_erase_object(KEYID_RSA_CERT);
     if (ret != 0) {
         LOG_I("Failed to erase RSA certificate, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased RSA certificate, key ID: 0x%08x\n", KEYID_RSA_CERT);
     }
     ret = wc_se050_erase_object(KEYID_RSA_PUBLIC);
     if (ret != 0) {
         LOG_I("Failed to erase RSA public key, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased RSA public key, key ID: 0x%08x\n", KEYID_RSA_PUBLIC);
     }
     ret = wc_se050_erase_object(KEYID_ECC_PRIVATE);
     if (ret != 0) {
         LOG_I("Failed to erase ECC private key, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased ECC private key, key ID: 0x%08x\n", KEYID_ECC_PRIVATE);
     }
     ret = wc_se050_erase_object(KEYID_ECC_CERT);
     if (ret != 0) {
         LOG_I("Failed to erase ECC certificate, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased ECC certificate, key ID: 0x%08x\n", KEYID_ECC_CERT);
     }
     ret = wc_se050_erase_object(KEYID_ECC_PUBLIC);
     if (ret != 0) {
         LOG_I("Failed to erase ECC public key, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased ECC public key, key ID: 0x%08x\n", KEYID_ECC_PUBLIC);
     }
 
-    return ret;
+    /* Every object is attempted, the first failure is the one returned */
+    return firstErr;
 }
 
 sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
 {
     int ret = 0;
+    int eraseRet = 0;
     sss_status_t status = kStatus_SSS_Success;
     sss_session_t *pSession = (sss_session_t*)&pCtx->session;
     sss_key_store_t *pKeyStore = (sss_key_store_t*)&pCtx->ks;
@@ -537,14 +558,23 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
         ret = read_certs_from_se050();
     }
 
-    /* Erase sample keys/certs from SE050 */
-    ret = erase_certs_keys_from_se050();
-    if (ret != 0) {
+    /* Erase sample keys/certs from SE050. This is always attempted, so that
+     * a failed run does not leave samples behind, and its result must not
+     * replace an earlier failure held in ret. */
+    eraseRet = erase_certs_keys_from_se050();
+    if (eraseRet != 0) {
         LOG_E("Failed to erase sample certs/keys from SE050\n");
+        if (ret == 0) {
+            ret = eraseRet;
+        }
     }
 
     /* Cleanup wolfSSL library resources */
     wolfSSL_Cleanup();
+
+    if (ret != 0) {
+        status = kStatus_SSS_Fail;
+    }
 
     LOG_I("Done with sample app");
     return status;
