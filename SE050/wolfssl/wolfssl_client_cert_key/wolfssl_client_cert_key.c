@@ -130,14 +130,16 @@ static int write_certs_keys_to_se050(void)
     }
 
     /* Insert RSA certificate */
-    ret = wc_se050_insert_binary_object(KEYID_RSA_CERT,
-                                        client_cert_der_2048,
-                                        sizeof_client_cert_der_2048);
-    if (ret != 0) {
-        LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
-    } else {
-        LOG_I("Inserted RSA certificate into SE050 key ID: 0x%08x\n",
-              KEYID_RSA_CERT);
+    if (ret == 0) {
+        ret = wc_se050_insert_binary_object(KEYID_RSA_CERT,
+                                            client_cert_der_2048,
+                                            sizeof_client_cert_der_2048);
+        if (ret != 0) {
+            LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
+        } else {
+            LOG_I("Inserted RSA certificate into SE050 key ID: 0x%08x\n",
+                  KEYID_RSA_CERT);
+        }
     }
 
 #else /* Load ECC cert/key */
@@ -153,13 +155,16 @@ static int write_certs_keys_to_se050(void)
     }
 
     /* Insert ECC certificate */
-    ret = wc_se050_insert_binary_object(KEYID_ECC_CERT, cliecc_cert_der_256,
-                                        sizeof_cliecc_cert_der_256);
-    if (ret != 0) {
-        LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
-    } else {
-        LOG_I("Inserted ECC certificate into SE050 key ID: 0x%08x\n",
-              KEYID_ECC_CERT);
+    if (ret == 0) {
+        ret = wc_se050_insert_binary_object(KEYID_ECC_CERT,
+                                            cliecc_cert_der_256,
+                                            sizeof_cliecc_cert_der_256);
+        if (ret != 0) {
+            LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
+        } else {
+            LOG_I("Inserted ECC certificate into SE050 key ID: 0x%08x\n",
+                  KEYID_ECC_CERT);
+        }
     }
 
 #endif /* EXAMPLE_USE_RSA */
@@ -177,17 +182,24 @@ static int write_certs_keys_to_se050(void)
 static int erase_certs_keys_from_se050(void)
 {
     int ret = 0;
+    int firstErr = 0;
 
 #if EXAMPLE_USE_RSA == 1
     ret = wc_se050_erase_object(KEYID_RSA_PRIVATE);
     if (ret != 0) {
         LOG_I("Failed to erase RSA private key, ret = %d", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased RSA private key, key ID: 0x%08x", KEYID_RSA_PRIVATE);
     }
     ret = wc_se050_erase_object(KEYID_RSA_CERT);
     if (ret != 0) {
         LOG_I("Failed to erase RSA certificate, ret = %d", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased RSA certificate, key ID: 0x%08x", KEYID_RSA_CERT);
     }
@@ -195,18 +207,25 @@ static int erase_certs_keys_from_se050(void)
     ret = wc_se050_erase_object(KEYID_ECC_PRIVATE);
     if (ret != 0) {
         LOG_I("Failed to erase ECC private key, ret = %d", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased ECC private key, key ID: 0x%08x", KEYID_ECC_PRIVATE);
     }
     ret = wc_se050_erase_object(KEYID_ECC_CERT);
     if (ret != 0) {
         LOG_I("Failed to erase ECC certificate, ret = %d", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased ECC certificate, key ID: 0x%08x", KEYID_ECC_CERT);
     }
 #endif /* EXAMPLE_USE_RSA */
 
-    return ret;
+    /* Every object is attempted, the first failure is the one returned */
+    return firstErr;
 }
 
 /**
