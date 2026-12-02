@@ -7,6 +7,13 @@ To open this solution in Visual Studio with the VisualGDB extension, see the [So
 
 With wolfSSL debugging turned on, sample serial output of the ESP32 can been found in the [example output](./README-output.txt)
 
+## Credentials
+
+The certificates and keys in `main/embedded_*.h` are the public wolfSSL test
+credentials from `certs/`: anyone can sign a server certificate this client
+accepts, or use the client key. Replace them with your own before using this
+code outside a demo, and set `TLS_SMP_SERVER_NAME` to your server's name.
+
 
 # ENC28J60 Example
 (See the Espressif [README.md](https://github.com/espressif/esp-idf/tree/master/examples#readme) file in the upper level '[examples](https://github.com/espressif/esp-idf/tree/master/examples)' 
