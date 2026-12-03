@@ -27,14 +27,15 @@
  * by default is compiled as part of the wolfSSL package. Example server
  * should be started with:
  *
- * RSA certs/keys (default for wolfSSL example server):
- *
- * $ ./examples/server/server
- *
- * ECC certs/keys:
+ * ECC certs/keys (default for this example):
  *
  * $ ./examples/server/server -c ./certs/server-ecc.pem -k ./certs/ecc-key.pem \
  *     -A ./certs/client-ecc-cert.pem
+ *
+ * RSA certs/keys (default for wolfSSL example server, EXAMPLE_USE_RSA set to
+ * 1 below):
+ *
+ * $ ./examples/server/server
  */
 
 #ifdef __cplusplus
@@ -80,9 +81,16 @@ static const char httpGetMsg[] = "GET /index.html HTTP/1.0\r\n\r\n";
 #define KEYID_ECC_PRIVATE  0x00005005 /* stores ecc_clikey_der_256 */
 #define KEYID_ECC_CERT     0x00005006 /* stores cliecc_cert_der_256 */
 
-/* Use RSA or ECC certs/keys with this example. Default is RSA, but set to
- * 0 to use ECC certs/keys (KEYID_ECC_PRIVATE/KEYID_ECC_CERT) instead. */
-#define EXAMPLE_USE_RSA 1
+/* Use RSA or ECC certs/keys with this example. Default is ECC, but set to
+ * 1 to use RSA certs/keys (KEYID_RSA_PRIVATE/KEYID_RSA_CERT) instead.
+ *
+ * wolfSSL cannot make an RSA-PSS signature with an RSA private key that is
+ * held in the SE050. RSA-PSS is what TLS 1.3 uses to authenticate an RSA
+ * client certificate, and TLS 1.2 uses it too when it is compiled in. The RSA
+ * option therefore needs wolfSSL built without RSA-PSS and TLS 1.3
+ * (--disable-rsapss --disable-tls13), otherwise wolfSSL_connect() fails with
+ * BAD_PADDING_E (-193). */
+#define EXAMPLE_USE_RSA 0
 
 /* Define to 1 to extract and load client certificate from SE050 key ID.
  * This example already loads the client certificate from C array / buffer
@@ -130,14 +138,16 @@ static int write_certs_keys_to_se050(void)
     }
 
     /* Insert RSA certificate */
-    ret = wc_se050_insert_binary_object(KEYID_RSA_CERT,
-                                        client_cert_der_2048,
-                                        sizeof_client_cert_der_2048);
-    if (ret != 0) {
-        LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
-    } else {
-        LOG_I("Inserted RSA certificate into SE050 key ID: 0x%08x\n",
-              KEYID_RSA_CERT);
+    if (ret == 0) {
+        ret = wc_se050_insert_binary_object(KEYID_RSA_CERT,
+                                            client_cert_der_2048,
+                                            sizeof_client_cert_der_2048);
+        if (ret != 0) {
+            LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
+        } else {
+            LOG_I("Inserted RSA certificate into SE050 key ID: 0x%08x\n",
+                  KEYID_RSA_CERT);
+        }
     }
 
 #else /* Load ECC cert/key */
@@ -153,13 +163,16 @@ static int write_certs_keys_to_se050(void)
     }
 
     /* Insert ECC certificate */
-    ret = wc_se050_insert_binary_object(KEYID_ECC_CERT, cliecc_cert_der_256,
-                                        sizeof_cliecc_cert_der_256);
-    if (ret != 0) {
-        LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
-    } else {
-        LOG_I("Inserted ECC certificate into SE050 key ID: 0x%08x\n",
-              KEYID_ECC_CERT);
+    if (ret == 0) {
+        ret = wc_se050_insert_binary_object(KEYID_ECC_CERT,
+                                            cliecc_cert_der_256,
+                                            sizeof_cliecc_cert_der_256);
+        if (ret != 0) {
+            LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
+        } else {
+            LOG_I("Inserted ECC certificate into SE050 key ID: 0x%08x\n",
+                  KEYID_ECC_CERT);
+        }
     }
 
 #endif /* EXAMPLE_USE_RSA */
@@ -177,17 +190,24 @@ static int write_certs_keys_to_se050(void)
 static int erase_certs_keys_from_se050(void)
 {
     int ret = 0;
+    int firstErr = 0;
 
 #if EXAMPLE_USE_RSA == 1
     ret = wc_se050_erase_object(KEYID_RSA_PRIVATE);
     if (ret != 0) {
         LOG_I("Failed to erase RSA private key, ret = %d", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased RSA private key, key ID: 0x%08x", KEYID_RSA_PRIVATE);
     }
     ret = wc_se050_erase_object(KEYID_RSA_CERT);
     if (ret != 0) {
         LOG_I("Failed to erase RSA certificate, ret = %d", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased RSA certificate, key ID: 0x%08x", KEYID_RSA_CERT);
     }
@@ -195,18 +215,25 @@ static int erase_certs_keys_from_se050(void)
     ret = wc_se050_erase_object(KEYID_ECC_PRIVATE);
     if (ret != 0) {
         LOG_I("Failed to erase ECC private key, ret = %d", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased ECC private key, key ID: 0x%08x", KEYID_ECC_PRIVATE);
     }
     ret = wc_se050_erase_object(KEYID_ECC_CERT);
     if (ret != 0) {
         LOG_I("Failed to erase ECC certificate, ret = %d", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased ECC certificate, key ID: 0x%08x", KEYID_ECC_CERT);
     }
 #endif /* EXAMPLE_USE_RSA */
 
-    return ret;
+    /* Every object is attempted, the first failure is the one returned */
+    return firstErr;
 }
 
 /**
@@ -222,7 +249,7 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
     sss_session_t *pSession = (sss_session_t*)&pCtx->session;
     sss_key_store_t *pKeyStore = (sss_key_store_t*)&pCtx->ks;
 
-    int sockfd;
+    int sockfd = -1;
     int ret = WOLFSSL_SUCCESS;
     int credentialsStored = 0;
     int privateKeyId = 0;
@@ -271,15 +298,16 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
     wolfSSL_Init();
     wolfSSL_Debugging_ON();
 
-    /* Write example certs/keys to SE050 */
-    ret = write_certs_keys_to_se050();
-    if (ret != 0) {
-        LOG_E("Failed to write certs/keys to SE050");
-        ret = WOLFSSL_FAILURE;
-    }
-    else {
+    /* Write example certs/keys to SE050, only if SE050 config was set */
+    if (ret == WOLFSSL_SUCCESS) {
+        /* Set before the result is known. A failed write can still leave the
+         * private key, or part of the certificate, in the SE050, and the
+         * erase at the end has to remove it. */
         credentialsStored = 1;
-        ret = WOLFSSL_SUCCESS;
+        if (write_certs_keys_to_se050() != 0) {
+            LOG_E("Failed to write certs/keys to SE050");
+            ret = WOLFSSL_FAILURE;
+        }
     }
 
     /* Create and set up socket */
@@ -491,7 +519,9 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
     wolfSSL_free(ssl);
     wolfSSL_CTX_free(ctx);
     wolfSSL_Cleanup();
-    close(sockfd);
+    if (sockfd >= 0) {
+        close(sockfd);
+    }
 
 #if EXAMPLE_READ_CERT_FROM_SE050 == 1
     if (tmpCert != NULL) {
@@ -501,17 +531,18 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
     }
 #endif
 
-    /* Erase example certs/keys from SE050 if stored */
+    /* Erase example certs/keys from SE050 if stored. A successful erase
+     * must not clear an earlier failure held in ret. */
     if (credentialsStored) {
-        ret = erase_certs_keys_from_se050();
-        if (ret != 0) {
+        if (erase_certs_keys_from_se050() != 0) {
             LOG_E("Error erasing certs/keys from SE050");
-        } else {
-            ret = WOLFSSL_SUCCESS;
+            ret = WOLFSSL_FAILURE;
         }
     }
 
-    if (ret == WOLFSSL_FAILURE) {
+    /* Anything other than WOLFSSL_SUCCESS is a failure, wolfSSL_connect()
+     * for one returns WOLFSSL_FATAL_ERROR and not WOLFSSL_FAILURE. */
+    if (ret != WOLFSSL_SUCCESS) {
         status = kStatus_SSS_Fail;
     }
 

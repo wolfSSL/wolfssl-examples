@@ -54,6 +54,10 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
 {
 #if defined(WOLFSSL_CERT_GEN) && defined(WOLFSSL_CERT_REQ)
     int ret = 0;
+    int tmpRet = 0;
+    int rngInit = 0;
+    int eccInit = 0;
+    int keyStored = 0;
     sss_status_t status = kStatus_SSS_Success;
     sss_session_t *pSession = (sss_session_t*)&pCtx->session;
     sss_key_store_t *pKeyStore = (sss_key_store_t*)&pCtx->ks;
@@ -87,6 +91,8 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
     ret = wc_InitRng(&rng);
     if (ret != 0) {
         LOG_I("wc_RngInit() error, ret = %d\n", ret);
+    } else {
+        rngInit = 1;
     }
 
     /* Generate ECC key, stored in SE050 */
@@ -95,6 +101,8 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
         ret = wc_ecc_init(&ecc);
         if (ret != 0) {
             LOG_I("wc_ecc_init error, ret = %d\n", ret);
+        } else {
+            eccInit = 1;
         }
     }
 
@@ -108,6 +116,7 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
                 LOG_I("wc_ecc_get_key_id error, ret = %d\n", ret);
             } else {
                 LOG_I("Generated ECC key in SE050 ID: 0x%08x\n", keyId);
+                keyStored = 1;
             }
         }
     }
@@ -128,6 +137,9 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
         strncpy(req.subject.commonName, "www.example.com", CTC_NAME_SIZE);
         strncpy(req.subject.email, "info@example.com", CTC_NAME_SIZE);
         req.version = 0;
+        /* wc_InitCert() defaults to an RSA signature type, the key here is
+         * ECC. wolfSSL rejects a signature type that does not match the key */
+        req.sigType = CTC_SHA256wECDSA;
 
         ret = wc_MakeCertReq_ex(&req, der, sizeof(der), ECC_TYPE,
                                 (void*)&ecc);
@@ -163,32 +175,48 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
         }
     }
 
+    /* Cleanup below runs for everything that was set up, even after an
+     * earlier failure. A cleanup error is only kept in ret if nothing failed
+     * before it, so the first error is the one reported. */
 
     /* Delete generated key in SE050 */
-    if (ret == 0) {
+    if (keyStored) {
         LOG_I("Erasing ECC key stored in SE050 slot: 0x%08x\n", keyId);
-        ret = wc_se050_erase_object(keyId);
-        if (ret != 0) {
+        tmpRet = wc_se050_erase_object(keyId);
+        if (tmpRet != 0) {
             LOG_I("Failed to erase ECC key in SE050\n");
+            if (ret == 0) {
+                ret = tmpRet;
+            }
         }
     }
 
     /* Free ECC key and RNG */
-    if (ret == 0) {
-        ret = wc_ecc_free(&ecc);
-        if (ret != 0) {
-            LOG_I("wc_ecc_free error, ret = %d\n", ret);
+    if (eccInit) {
+        tmpRet = wc_ecc_free(&ecc);
+        if (tmpRet != 0) {
+            LOG_I("wc_ecc_free error, ret = %d\n", tmpRet);
+            if (ret == 0) {
+                ret = tmpRet;
+            }
         }
     }
-    if (ret == 0) {
-        ret = wc_FreeRng(&rng);
-        if (ret != 0) {
-            LOG_I("wc_FreeRng error, ret = %d\n", ret);
+    if (rngInit) {
+        tmpRet = wc_FreeRng(&rng);
+        if (tmpRet != 0) {
+            LOG_I("wc_FreeRng error, ret = %d\n", tmpRet);
+            if (ret == 0) {
+                ret = tmpRet;
+            }
         }
     }
 
     /* Cleanup wolfSSL library resources */
     wolfSSL_Cleanup();
+
+    if (ret != 0) {
+        status = kStatus_SSS_Fail;
+    }
 
     LOG_I("Done with sample app");
     return status;

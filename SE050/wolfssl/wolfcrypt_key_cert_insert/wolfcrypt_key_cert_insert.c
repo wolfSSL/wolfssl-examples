@@ -84,6 +84,8 @@ static int se050_verify_ecc_sig_rs(const char* sigR, const char* sigS,
 {
     int ret = 0;
     int res = 0;
+    int eccInit = 0;
+    int freeRet = 0;
     byte eccSig[ECC_MAX_SIG_SIZE];
     word32 eccSigSz;
     ecc_key eccKey;
@@ -105,6 +107,8 @@ static int se050_verify_ecc_sig_rs(const char* sigR, const char* sigS,
         ret = wc_ecc_init(&eccKey);
         if (ret != 0) {
             LOG_I("wc_ecc_init error, ret = %d\n", ret);
+        } else {
+            eccInit = 1;
         }
     }
 
@@ -127,17 +131,22 @@ static int se050_verify_ecc_sig_rs(const char* sigR, const char* sigS,
 
     if (ret == 0) {
         if (res != 1) {
+            /* The verify operation ran, but the signature is not valid */
             LOG_I("ECDSA verify failed!\n");
+            ret = SIG_VERIFY_E;
         } else {
             LOG_I("ECDSA verify success!\n");
         }
     }
 
-    /* Free ECC key and RNG */
-    if (ret == 0) {
-        ret = wc_ecc_free(&eccKey);
-        if (ret != 0) {
-            LOG_I("wc_ecc_free error, ret = %d\n", ret);
+    /* Free ECC key if it was initialized, keeping any earlier error */
+    if (eccInit) {
+        freeRet = wc_ecc_free(&eccKey);
+        if (freeRet != 0) {
+            LOG_I("wc_ecc_free error, ret = %d\n", freeRet);
+            if (ret == 0) {
+                ret = freeRet;
+            }
         }
     }
 
@@ -179,14 +188,16 @@ static int write_certs_keys_to_se050(void)
     }
 
     /* Insert RSA certificate */
-    ret = wc_se050_insert_binary_object(KEYID_RSA_CERT,
-                                        server_cert_der_2048,
-                                        sizeof_server_cert_der_2048);
-    if (ret != 0) {
-        LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
-    } else {
-        LOG_I("Inserted RSA certificate into SE050 key ID: 0x%08x\n",
-              KEYID_RSA_CERT);
+    if (ret == 0) {
+        ret = wc_se050_insert_binary_object(KEYID_RSA_CERT,
+                                            server_cert_der_2048,
+                                            sizeof_server_cert_der_2048);
+        if (ret != 0) {
+            LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
+        } else {
+            LOG_I("Inserted RSA certificate into SE050 key ID: 0x%08x\n",
+                  KEYID_RSA_CERT);
+        }
     }
 
     /* Extract RSA public key from cert DER */
@@ -247,23 +258,28 @@ static int write_certs_keys_to_se050(void)
     }
 
     /* Insert ECC private key */
-    ret = wc_se050_ecc_insert_private_key(KEYID_ECC_PRIVATE, ecc_key_der_256,
-                                          sizeof_ecc_key_der_256);
-    if (ret != 0) {
-        LOG_I("Error in se050_ecc_insert_private_key, ret = %d\n", ret);
-    } else {
-        LOG_I("Inserted ECC private key into SE050 key ID: 0x%08x\n",
-              KEYID_ECC_PRIVATE);
+    if (ret == 0) {
+        ret = wc_se050_ecc_insert_private_key(KEYID_ECC_PRIVATE,
+                                              ecc_key_der_256,
+                                              sizeof_ecc_key_der_256);
+        if (ret != 0) {
+            LOG_I("Error in se050_ecc_insert_private_key, ret = %d\n", ret);
+        } else {
+            LOG_I("Inserted ECC private key into SE050 key ID: 0x%08x\n",
+                  KEYID_ECC_PRIVATE);
+        }
     }
 
     /* Insert ECC certificate */
-    ret = wc_se050_insert_binary_object(KEYID_ECC_CERT, serv_ecc_der_256,
-                                        sizeof_serv_ecc_der_256);
-    if (ret != 0) {
-        LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
-    } else {
-        LOG_I("Inserted ECC certificate into SE050 key ID: 0x%08x\n",
-              KEYID_ECC_CERT);
+    if (ret == 0) {
+        ret = wc_se050_insert_binary_object(KEYID_ECC_CERT, serv_ecc_der_256,
+                                            sizeof_serv_ecc_der_256);
+        if (ret != 0) {
+            LOG_I("Error in wc_se050_insert_binary_object, ret = %d\n", ret);
+        } else {
+            LOG_I("Inserted ECC certificate into SE050 key ID: 0x%08x\n",
+                  KEYID_ECC_CERT);
+        }
     }
 
     /* Extract ECC public key from cert DER */
@@ -406,8 +422,13 @@ static int read_certs_from_se050(void)
         XFREE(tmp, NULL, DYNAMIC_TYPE_TMP_BUFFER);
     }
 
+    /* Any failure above is an error, including a cert that was read back
+     * successfully but differs from the original in size or content. ret
+     * cannot be used directly, it still holds the last read result. */
     if (err == 0) {
         ret = 0;
+    } else {
+        ret = -1;
     }
 
     return ret;
@@ -421,50 +442,71 @@ static int read_certs_from_se050(void)
 static int erase_certs_keys_from_se050(void)
 {
     int ret = 0;
+    int firstErr = 0;
 
     ret = wc_se050_erase_object(KEYID_RSA_PRIVATE);
     if (ret != 0) {
         LOG_I("Failed to erase RSA private key, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased RSA private key, key ID: 0x%08x\n", KEYID_RSA_PRIVATE);
     }
     ret = wc_se050_erase_object(KEYID_RSA_CERT);
     if (ret != 0) {
         LOG_I("Failed to erase RSA certificate, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased RSA certificate, key ID: 0x%08x\n", KEYID_RSA_CERT);
     }
     ret = wc_se050_erase_object(KEYID_RSA_PUBLIC);
     if (ret != 0) {
         LOG_I("Failed to erase RSA public key, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased RSA public key, key ID: 0x%08x\n", KEYID_RSA_PUBLIC);
     }
     ret = wc_se050_erase_object(KEYID_ECC_PRIVATE);
     if (ret != 0) {
         LOG_I("Failed to erase ECC private key, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased ECC private key, key ID: 0x%08x\n", KEYID_ECC_PRIVATE);
     }
     ret = wc_se050_erase_object(KEYID_ECC_CERT);
     if (ret != 0) {
         LOG_I("Failed to erase ECC certificate, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased ECC certificate, key ID: 0x%08x\n", KEYID_ECC_CERT);
     }
     ret = wc_se050_erase_object(KEYID_ECC_PUBLIC);
     if (ret != 0) {
         LOG_I("Failed to erase ECC public key, ret = %d\n", ret);
+        if (firstErr == 0) {
+            firstErr = ret;
+        }
     } else {
         LOG_I("Erased ECC public key, key ID: 0x%08x\n", KEYID_ECC_PUBLIC);
     }
 
-    return ret;
+    /* Every object is attempted, the first failure is the one returned */
+    return firstErr;
 }
 
 sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
 {
     int ret = 0;
+    int eraseRet = 0;
     sss_status_t status = kStatus_SSS_Success;
     sss_session_t *pSession = (sss_session_t*)&pCtx->session;
     sss_key_store_t *pKeyStore = (sss_key_store_t*)&pCtx->ks;
@@ -516,14 +558,23 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
         ret = read_certs_from_se050();
     }
 
-    /* Erase sample keys/certs from SE050 */
-    ret = erase_certs_keys_from_se050();
-    if (ret != 0) {
+    /* Erase sample keys/certs from SE050. This is always attempted, so that
+     * a failed run does not leave samples behind, and its result must not
+     * replace an earlier failure held in ret. */
+    eraseRet = erase_certs_keys_from_se050();
+    if (eraseRet != 0) {
         LOG_E("Failed to erase sample certs/keys from SE050\n");
+        if (ret == 0) {
+            ret = eraseRet;
+        }
     }
 
     /* Cleanup wolfSSL library resources */
     wolfSSL_Cleanup();
+
+    if (ret != 0) {
+        status = kStatus_SSS_Fail;
+    }
 
     LOG_I("Done with sample app");
     return status;

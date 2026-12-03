@@ -36,6 +36,13 @@ $ cd <wolfssl_directory>
 $ ./configure --with-se050 --enable-certgen --disable-examples CFLAGS="-DSIZEOF_LONG_LONG=8 -DSE050_KEYID_START=0x0000FFFF -DWOLFSSL_SE050_NO_TRNG -DWOLF_PRIVATE_KEY_ID"
 ```
 
+`-DSE050_KEYID_START=0x0000FFFF` is also required. This demo stores the client
+key and certificate at key IDs `0x5002` and `0x5003` (RSA) or `0x5005` and
+`0x5006` (ECC), and wolfSSL only allows keys and certificates to be inserted
+at key IDs below `SE050_KEYID_START`, which defaults to 100. With the default
+the demo fails when writing the credentials to the SE050 (error -173). See the
+parent [README.md](../../README.md) for details.
+
 Compiling the middleware will also compile this demo application:
 
 ```
@@ -49,23 +56,32 @@ To run the demo, first start the wolfSSL example server. This demo client
 assumes the server will be available at **127.0.0.1:11111**. The example
 server will need to be started differently depending on how the SE050 demo
 client has been configured (see source code for optional defines). The default
-configuration uses RSA certs and keys, which require the wolfSSL example
-server to be started with default credentials:
+configuration uses ECC certs and keys, which require the wolfSSL example
+server to be started with its ECC credentials:
+
+```
+$ cd <wolfssl_directory>
+$ ./examples/server/server -c ./certs/server-ecc.pem -k ./certs/ecc-key.pem \
+    -A ./certs/client-ecc-cert.pem
+```
+
+If the SE050 client demo has been configured to use RSA certs and keys,
+by defining `EXAMPLE_USE_RSA = 1`, then the wolfSSL example server should
+be started with its default credentials:
 
 ```
 $ cd <wolfssl_directory>
 $ ./examples/server/server
 ```
 
-If the SE050 client demo has been configured to use ECC certs and keys,
-by defining `EXAMPLE_USE_RSA = 0`, then the wolfSSL example server should
-be started using:
-
-```
-$ cd <wolfssl_directory>
-$ ./examples/server/server -c ./certs/server-ecc.pem -k ./certs/ecc-key.pem \
-    -A ./certs/client-ecc-cert.pem 
-```
+The RSA configuration also needs the wolfSSL library that the demo links
+against to be built without RSA-PSS and TLS 1.3, by adding
+`--disable-rsapss --disable-tls13` to the `./configure` line above. wolfSSL
+cannot make an RSA-PSS signature with an RSA private key that is held in the
+SE050. RSA-PSS is what TLS 1.3 uses to authenticate an RSA client certificate,
+and TLS 1.2 uses it as well when it is compiled in. Without those options
+`wolfSSL_connect()` fails with `BAD_PADDING_E` (-193). The ECC configuration
+has no such restriction and works with TLS 1.3.
 
 Then, to run this demo:
 
@@ -80,7 +96,7 @@ SE050 after loading in with the `EXAMPLE_READ_CERT_FROM_SE050` define.
 On successful run, output similar to the following will print out:
 
 ```
-App   :INFO :PlugAndTrust_v04.02.00_20220524
+App   :INFO :PlugAndTrust_v04.07.01_20250519
 App   :INFO :Running ./wolfssl_client_cert_key
 App   :INFO :If you want to over-ride the selection, use ENV=EX_SSS_BOOT_SSS_PORT or pass in command line arguments.
 sss   :INFO :atr (Len=35)
@@ -91,13 +107,13 @@ sss   :WARN :Communication channel is Plain.
 sss   :WARN :!!!Not recommended for production use.!!!
 App   :INFO :------------------------------------------------------------------
 App   :INFO :wolfSSL example client
-App   :INFO :Using RSA certs/keys inside SE050
+App   :INFO :Using ECC certs/keys inside SE050
 App   :INFO :------------------------------------------------------------------
 App   :INFO :Running wc_se050_set_config()
 App   :INFO :SE050 config successfully set in wolfSSL
-App   :INFO :Inserted RSA private key into SE050 key ID: 0x00005002
+App   :INFO :Inserted ECC private key into SE050 key ID: 0x00005005
 
-App   :INFO :Inserted RSA certificate into SE050 key ID: 0x00005003
+App   :INFO :Inserted ECC certificate into SE050 key ID: 0x00005006
 
 App   :INFO :Created and configured socket
 App   :INFO :Socket connected
@@ -105,20 +121,22 @@ App   :INFO :Created WOLFSSL_CTX
 App   :INFO :Loaded client private key into CTX
 App   :INFO :Created new WOLFSSL
 App   :INFO :Set wolfSSL fd
-sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:6971 Function:sss_se05x_TXn
+sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:7839 Function:sss_se05x_TXn
+sss   :WARN :APDU Transaction Error: Conditions not satisfied (0x6985)
+
 sss   :WARN :Could not delete Key id FFFF
-sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:6971 Function:sss_se05x_TXn
+sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:7839 Function:sss_se05x_TXn
+sss   :WARN :APDU Transaction Error: Conditions not satisfied (0x6985)
+
 sss   :WARN :Could not delete Key id 10000
-sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:6971 Function:sss_se05x_TXn
+sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:7839 Function:sss_se05x_TXn
+sss   :WARN :APDU Transaction Error: Conditions not satisfied (0x6985)
+
 sss   :WARN :Could not delete Key id 10001
-sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:6971 Function:sss_se05x_TXn
+sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:7839 Function:sss_se05x_TXn
+sss   :WARN :APDU Transaction Error: Conditions not satisfied (0x6985)
+
 sss   :WARN :Could not delete Key id 10002
-sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:6971 Function:sss_se05x_TXn
-sss   :WARN :Could not delete Key id 10003
-sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:6971 Function:sss_se05x_TXn
-sss   :WARN :Could not delete Key id 10004
-sss   :WARN :nxEnsure:'ret == SM_OK' failed. At Line:6971 Function:sss_se05x_TXn
-sss   :WARN :Could not delete Key id 10005
 App   :INFO :Sending message to server: GET /index.html HTTP/1.0
 
 
@@ -128,8 +146,8 @@ App   :INFO :Server response: I hear you fa shizzle!
 
 App   :INFO :TLS shutdown not complete
 App   :INFO :TLS shutdown complete
-App   :INFO :Erased RSA private key, key ID: 0x00005002
-App   :INFO :Erased RSA certificate, key ID: 0x00005003
+App   :INFO :Erased ECC private key, key ID: 0x00005005
+App   :INFO :Erased ECC certificate, key ID: 0x00005006
 App   :INFO :Done with sample app
 App   :INFO :ex_sss Finished
 ```

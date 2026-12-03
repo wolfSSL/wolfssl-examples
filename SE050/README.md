@@ -41,10 +41,28 @@ Example wolfSSL installation:
 
 ```
 ./configure --with-se050=/home/pi/se_mw/simw-top/ --enable-keygen --enable-cryptocb \
-    --disable-examples --disable-crypttests
+    --disable-examples --disable-crypttests \
+    CFLAGS="-DSE050_KEYID_START=0x0000FFFF"
 make
 sudo make install
 ```
+
+`SE050_KEYID_START` is needed by the examples that store their own keys and
+certificates in the SE050 (`wolfcrypt_key_cert_insert` and
+`wolfssl_client_cert_key`). wolfSSL gives the keys it generates inside the
+SE050 key IDs counting up from `SE050_KEYID_START`, and keeps that range for
+itself: the functions that insert a key or certificate at a key ID chosen by
+the application (`wc_se050_rsa_insert_private_key()`,
+`wc_se050_ecc_insert_private_key()`, `wc_se050_insert_binary_object()` and
+the matching public key functions) return `BAD_FUNC_ARG` (-173) for a key ID
+at or above it. `SE050_KEYID_START` defaults to 100, and these examples use
+key IDs `0x5002` to `0x5007`, so with the default every insert fails. Setting
+it to `0x0000FFFF`, above the IDs the examples use, also gives the key IDs
+shown in the example output in these READMEs.
+
+The value is compiled into the wolfSSL library, so it has to be set when
+building wolfSSL, either in `CFLAGS` as above or in `user_settings.h`. Defining
+it only when building the examples has no effect.
 
 Before building these demos, the "wolfssl" folder which contains these demos
 should be copied into the SE05x middleware source tree at: `~/se_mw/simw-top/demos/wolfssl`.
