@@ -375,7 +375,7 @@ WOLFSSL_ESP_TASK dtls13_smp_server_task(void *pvParameters)
             err = wolfSSL_get_error(ssl, 0);
             ESP_LOGE(TAG, "error = %d, %s\n", err, wolfSSL_ERR_reason_error_string(err));
             ESP_LOGE(TAG, "SSL_accept failed.\n");
-            goto next_peer;
+            goto cleanup;
         }
         showConnInfo(ssl);
         while (1) {
