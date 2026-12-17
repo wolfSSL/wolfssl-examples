@@ -89,8 +89,22 @@ static const char httpGetMsg[] = "GET /index.html HTTP/1.0\r\n\r\n";
  * client certificate, and TLS 1.2 uses it too when it is compiled in. The RSA
  * option therefore needs wolfSSL built without RSA-PSS and TLS 1.3
  * (--disable-rsapss --disable-tls13), otherwise wolfSSL_connect() fails with
- * BAD_PADDING_E (-193). */
-#define EXAMPLE_USE_RSA 0
+ * BAD_PADDING_E (-193).
+ *
+ * Can be set from the build, for example with -DEXAMPLE_USE_RSA=1. */
+#ifndef EXAMPLE_USE_RSA
+    #define EXAMPLE_USE_RSA 0
+#endif
+
+/* Catch wolfSSL builds this example cannot work with here, instead of at run
+ * time. wolfSSL only inserts keys and certificates at key IDs below
+ * SE050_KEYID_START, and KEYID_ECC_CERT is the highest key ID used here. */
+#if !defined(SE050_KEYID_START) || (SE050_KEYID_START <= KEYID_ECC_CERT)
+    #error "Build wolfSSL with -DSE050_KEYID_START=0x0000FFFF"
+#endif
+#if (EXAMPLE_USE_RSA == 1) && defined(WC_RSA_PSS)
+    #error "EXAMPLE_USE_RSA needs wolfSSL --disable-rsapss --disable-tls13"
+#endif
 
 /* Define to 1 to extract and load client certificate from SE050 key ID.
  * This example already loads the client certificate from C array / buffer

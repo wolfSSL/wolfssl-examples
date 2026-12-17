@@ -39,9 +39,10 @@ $ ./configure --with-se050 --enable-certgen --disable-examples CFLAGS="-DSIZEOF_
 `-DSE050_KEYID_START=0x0000FFFF` is also required. This demo stores the client
 key and certificate at key IDs `0x5002` and `0x5003` (RSA) or `0x5005` and
 `0x5006` (ECC), and wolfSSL only allows keys and certificates to be inserted
-at key IDs below `SE050_KEYID_START`, which defaults to 100. With the default
-the demo fails when writing the credentials to the SE050 (error -173). See the
-parent [README.md](../../README.md) for details.
+at key IDs below `SE050_KEYID_START`, which defaults to 100. The demo does not
+compile if the wolfSSL it is built against does not set it high enough, as
+writing the credentials to the SE050 would fail (error -173). See the parent
+[README.md](../../README.md) for details.
 
 Compiling the middleware will also compile this demo application:
 
@@ -65,9 +66,9 @@ $ ./examples/server/server -c ./certs/server-ecc.pem -k ./certs/ecc-key.pem \
     -A ./certs/client-ecc-cert.pem
 ```
 
-If the SE050 client demo has been configured to use RSA certs and keys,
-by defining `EXAMPLE_USE_RSA = 1`, then the wolfSSL example server should
-be started with its default credentials:
+If the SE050 client demo has been configured to use RSA certs and keys, by
+adding `-DEXAMPLE_USE_RSA=1` to the compiler flags when building the demo, then
+the wolfSSL example server should be started with its default credentials:
 
 ```
 $ cd <wolfssl_directory>
@@ -80,8 +81,9 @@ against to be built without RSA-PSS and TLS 1.3, by adding
 cannot make an RSA-PSS signature with an RSA private key that is held in the
 SE050. RSA-PSS is what TLS 1.3 uses to authenticate an RSA client certificate,
 and TLS 1.2 uses it as well when it is compiled in. Without those options
-`wolfSSL_connect()` fails with `BAD_PADDING_E` (-193). The ECC configuration
-has no such restriction and works with TLS 1.3.
+`wolfSSL_connect()` would fail with `BAD_PADDING_E` (-193), so the demo does
+not compile. The ECC configuration has no such restriction and works with TLS
+1.3.
 
 Then, to run this demo:
 

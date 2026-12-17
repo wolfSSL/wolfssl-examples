@@ -62,7 +62,8 @@ shown in the example output in these READMEs.
 
 The value is compiled into the wolfSSL library, so it has to be set when
 building wolfSSL, either in `CFLAGS` as above or in `user_settings.h`. Defining
-it only when building the examples has no effect.
+it only when building the examples does not help: it gets past the compile time
+check in `wolfssl_client_cert_key`, but the inserts still fail.
 
 Before building these demos, the "wolfssl" folder which contains these demos
 should be copied into the SE05x middleware source tree at: `~/se_mw/simw-top/demos/wolfssl`.
