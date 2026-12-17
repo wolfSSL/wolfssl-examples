@@ -119,9 +119,12 @@ static const char httpGetMsg[] = "GET /index.html HTTP/1.0\r\n\r\n";
  * KEYID_ECC_PRIVATE  Client ECC private key (ecc_clikey_der_256)
  * KEYID_ECC_CERT     Client ECC certificate (cliecc_cert_der_256)
  *
+ * keyStored - set to 1 once the private key has been inserted, also when the
+ *             certificate insert after it fails. Not changed otherwise.
+ *
  * Return 0 on success, negative on error.
  */
-static int write_certs_keys_to_se050(void)
+static int write_certs_keys_to_se050(int* keyStored)
 {
     int ret = 0;
 
@@ -135,6 +138,7 @@ static int write_certs_keys_to_se050(void)
     } else {
         LOG_I("Inserted RSA private key into SE050 key ID: 0x%08x\n",
               KEYID_RSA_PRIVATE);
+        *keyStored = 1;
     }
 
     /* Insert RSA certificate */
@@ -160,6 +164,7 @@ static int write_certs_keys_to_se050(void)
     } else {
         LOG_I("Inserted ECC private key into SE050 key ID: 0x%08x\n",
               KEYID_ECC_PRIVATE);
+        *keyStored = 1;
     }
 
     /* Insert ECC certificate */
@@ -300,11 +305,11 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
 
     /* Write example certs/keys to SE050, only if SE050 config was set */
     if (ret == WOLFSSL_SUCCESS) {
-        /* Set before the result is known. A failed write can still leave the
-         * private key, or part of the certificate, in the SE050, and the
-         * erase at the end has to remove it. */
-        credentialsStored = 1;
-        if (write_certs_keys_to_se050() != 0) {
+        /* credentialsStored is set once the private key is in the SE050, so
+         * the erase at the end also runs if the certificate insert fails. If
+         * the private key insert fails nothing is erased, as the key IDs may
+         * hold objects that this example did not write. */
+        if (write_certs_keys_to_se050(&credentialsStored) != 0) {
             LOG_E("Failed to write certs/keys to SE050");
             ret = WOLFSSL_FAILURE;
         }
