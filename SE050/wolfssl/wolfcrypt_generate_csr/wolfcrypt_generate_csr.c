@@ -179,7 +179,11 @@ sss_status_t ex_sss_entry(ex_sss_boot_ctx_t *pCtx)
      * earlier failure. A cleanup error is only kept in ret if nothing failed
      * before it, so the first error is the one reported. */
 
-    /* Delete generated key in SE050 */
+    /* Delete generated key in SE050. Since wolfSSL 5.9.1 wc_ecc_free() also
+     * erases a key that wolfSSL generated in the SE050, older releases leave
+     * it there. Keep both calls: this one for the older releases, and
+     * wc_ecc_free() to free the ecc_key. This one has to come first, as it
+     * fails if the key has already been erased. */
     if (keyStored) {
         LOG_I("Erasing ECC key stored in SE050 slot: 0x%08x\n", keyId);
         tmpRet = wc_se050_erase_object(keyId);
