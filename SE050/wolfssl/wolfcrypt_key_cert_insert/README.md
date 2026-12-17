@@ -28,6 +28,18 @@ original inserted.
 Before building this demo, follow initial setup instructions in the parent
 [README.md](../../README.md).
 
+The wolfSSL library linked against needs to be built with `SE050_KEYID_START`
+set above the key IDs this demo uses (`0x5002` to `0x5007`), for example by
+adding `-DSE050_KEYID_START=0x0000FFFF` to `CFLAGS` when running wolfSSL's
+`./configure`. With the default of 100 wolfSSL refuses to insert a key or
+certificate at these key IDs, and the demo fails at the first insert with:
+
+```
+App   :INFO :Error in se050_rsa_insert_private_key, ret = -173
+```
+
+See the parent [README.md](../../README.md) for details.
+
 Once this example directory has been copied into the SE05x middleware directory
 tree in the correct location, compiling the middleware will also compile this
 demo application:
