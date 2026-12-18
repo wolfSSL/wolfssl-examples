@@ -138,6 +138,9 @@ TickType_t DelayTicks = 5000 / portTICK_PERIOD_MS;
   
 
 
+/* Set by the "shutdown" command; app_main() then stops the server. */
+static int mShutdown = 0;
+
 #ifdef HAVE_SIGNAL
 static void sig_handler(const int sig) {
 //    fprintf(stderr, "SIGINT handled = %d.\n", sig);
@@ -175,7 +178,6 @@ int tls_smp_server_task() {
     int                on;
 
     static int mConnd = SOCKET_INVALID;
-    static int mShutdown = 0;
 
     /* declare wolfSSL objects */
     WOLFSSL_CTX *ctx = NULL; /* the wolfSSL context object*/
@@ -944,7 +946,7 @@ int set_time() {
     int res = 0;
     
     //*ideally, we'd like to set time from network, but let's set a default time, just in case */
-    struct tm timeinfo;
+    struct tm timeinfo = { 0 }; /* tm_isdst and the rest zeroed for mktime */
     timeinfo.tm_year = 2022 - 1900;
     timeinfo.tm_mon = 3;
     timeinfo.tm_mday = 15;
@@ -1053,9 +1055,15 @@ void app_main(void) {
     // one of the most important aspects of security is the time and date values
     set_time();
     
-    for (;;) {
+    /* Restart the server after an error, but not after "shutdown". */
+    while (!mShutdown) {
         ESP_LOGI(TAG, "main loop");
-        vTaskDelay(DelayTicks ? DelayTicks : 1); /* Minimum delay = 1 tick */     
+        vTaskDelay(DelayTicks ? DelayTicks : 1); /* Minimum delay = 1 tick */
         tls_smp_server_task();
+    }
+
+    /* done. wait forever */
+    for (;;) {
+        vTaskDelay(DelayTicks ? DelayTicks : 1); /* Minimum delay = 1 tick */
     }
 }

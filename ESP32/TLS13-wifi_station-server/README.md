@@ -7,6 +7,13 @@ To open this solution in Visual Studio with the VisualGDB extension, see the [So
 
 With wolfSSL debugging turned on, sample serial output of the ESP32 can been found in the [example output]()
 
+## Credentials
+
+The certificates and keys in `main/embedded_*.h` are the public wolfSSL test
+credentials from `certs/`: anyone can use them to connect, or to impersonate
+this server. Replace them with your own before using this code outside a demo.
+A connected client can also stop the server by sending `shutdown`.
+
 
 
 # Wi-Fi Station Example

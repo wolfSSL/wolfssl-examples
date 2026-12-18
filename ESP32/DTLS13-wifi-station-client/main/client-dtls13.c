@@ -181,6 +181,14 @@ WOLFSSL_ESP_TASK dtls13_smp_client_task(void *pvParameters)
         goto cleanup;
     }
 
+    /* Accept only a server certificate issued to TLS_SMP_SERVER_NAME,
+     * not any certificate that chains to the CA. */
+    if (wolfSSL_check_domain_name(ssl, TLS_SMP_SERVER_NAME)
+            != WOLFSSL_SUCCESS) {
+        ESP_LOGE(TAG, "wolfSSL_check_domain_name failed\n");
+        goto cleanup;
+    }
+
     /* Perform SSL connection */
     ESP_LOGI(TAG, "Connecting to DTLS 1.3 server...");
     if (wolfSSL_connect(ssl) != SSL_SUCCESS) {

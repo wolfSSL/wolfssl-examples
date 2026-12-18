@@ -90,6 +90,13 @@ idf.py save-defconfig
 
 Press `Ctrl+]` to exit `idf.py monitor`. See [additional monitor keyboard commands](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/tools/idf-monitor.html).
 
+## Credentials
+
+The server certificate and key come from `wolfssl/certs_test.h` (see
+`CTX_SERVER_CERT` in `user_settings.h`): they are the public wolfSSL test
+credentials, so anyone can impersonate this server. Replace them with your
+own before using this code outside a demo.
+
 ## Other Examples:
 
 For examples, see:
