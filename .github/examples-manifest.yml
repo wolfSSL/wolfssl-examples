@@ -932,6 +932,14 @@ examples:
           stdin: "shutdown\n"
           server_exit: clean
         expect: "Server: I hear ya fa shizzle"
+      # RFC 9973: external PSK plus certificate authentication. Both sides
+      # require the PSK and a peer certificate, so a pass means both were used.
+      - pair:
+          server: [./server-tls13-psk-with-certs]
+          client: [./client-tls13-psk-with-certs, 127.0.0.1]
+          stdin: "shutdown\n"
+          server_exit: clean
+        expect: "Server: I hear ya fa shizzle"
 
       - pair:
           server: [./server-tls-pkcallback]
