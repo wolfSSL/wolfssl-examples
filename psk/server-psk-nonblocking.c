@@ -146,6 +146,12 @@ int main()
         return 1;
     }
 
+    /* listen to the socket */
+    if (listen(listenfd, LISTENQ) < 0) {
+        printf("Fatal error : listen error\n");
+        return 1;
+    }
+
     wolfSSL_Init();
 
     if ((ctx = wolfSSL_CTX_new(wolfSSLv23_server_method())) == NULL) {
@@ -179,12 +185,6 @@ int main()
     /* main loop for accepting and responding to clients */
     for ( ; ; ) {
         WOLFSSL* ssl;
-
-        /* listen to the socket */
-        if (listen(listenfd, LISTENQ) < 0) {
-            printf("Fatal error : listen error\n");
-            return 1;
-        }
 
         cliLen = sizeof(cliAddr);
         connfd = accept(listenfd, (struct sockaddr *) &cliAddr, &cliLen);
