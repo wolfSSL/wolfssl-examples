@@ -162,7 +162,7 @@ int set_time(void)
 #else
     /* otherwise set a fixed time that was hard coded */
     set_fixed_default_time();
-    restrict = -3;
+    res = -3;
 #endif
 
 #ifndef NTP_SERVER_COUNT

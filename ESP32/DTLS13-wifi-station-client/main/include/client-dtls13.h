@@ -32,6 +32,16 @@
 #include <wolfssl/wolfcrypt/settings.h>
 #include "user_settings.h"
 
+/* The name the server certificate must carry: the SM2 test cert has only
+ * CN www.wolfssl.com, the RSA one has SAN example.com. */
+#ifndef TLS_SMP_SERVER_NAME
+    #if defined(WOLFSSL_SM2) || defined(WOLFSSL_SM3) || defined(WOLFSSL_SM4)
+        #define TLS_SMP_SERVER_NAME      "www.wolfssl.com"
+    #else
+        #define TLS_SMP_SERVER_NAME      "example.com"
+    #endif
+#endif
+
 #include <wolfssl/ssl.h>
 
 #ifdef __cplusplus
