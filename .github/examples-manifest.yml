@@ -1330,6 +1330,12 @@ examples:
     profile: all
     mode: build-only
     reason: "KIT_PSE84_AI bare metal; the output only comes back over the KitProg3 UART, so infineon-psoc-e8.yml cross-compiles it"
+  - id: avr32-uc3l0
+    path: embedded/avr32_uc3l0
+    tier: cross
+    profile: all
+    mode: skip
+    reason: "UC3-L0 Xplained bare metal; needs the Microchip AVR32 GNU toolchain 3.4.3, which no CI image carries, and the output only comes back over the board's USB CDC port"
   - id: rpi-pico
     path: RPi-Pico
     tier: cross
