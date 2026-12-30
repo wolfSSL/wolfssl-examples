@@ -327,6 +327,17 @@ Please see the [embedded/infineon_psoc_e8/README.md](embedded/infineon_psoc_e8/R
 
 <br />
 
+#### AVR32 UC3-L0 Xplained (AT32UC3L064)
+
+This directory contains a bare-metal wolfCrypt test and benchmark for the
+AVR32 UC3 (big-endian), built one algorithm group per image to fit the
+part's 64 KB of flash.
+
+Please see the [embedded/avr32_uc3l0/README.md](embedded/avr32_uc3l0/README.md) for further usage and details.
+
+
+<br />
+
 #### RT1060 (i.MX RT1060-EVK)
 
 This directory contains a wolfCrypt benchmark test application for i.MX RT1060-EVK.
