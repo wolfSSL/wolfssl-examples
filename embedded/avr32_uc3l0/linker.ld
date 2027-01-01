@@ -84,6 +84,6 @@ SECTIONS
 
     ASSERT(_heap_start <= _heap_end, "no room for the stack")
     ASSERT((_heap_end & 3) == 0, "STACK_SIZE must be a multiple of 4")
-    ASSERT(_data_lma + SIZEOF(.data) <= ORIGIN(FLASH) + LENGTH(FLASH),
+    ASSERT(LOADADDR(.data) + SIZEOF(.data) <= ORIGIN(FLASH) + LENGTH(FLASH),
            "image does not fit in flash")
 }
