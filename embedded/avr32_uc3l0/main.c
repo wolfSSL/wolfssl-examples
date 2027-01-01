@@ -74,6 +74,12 @@ static const uc3_test_t uc3_tests[] = {
     /* The DRBG test runs in the ed25519 group; it does not fit here */
     { "ECC", ecc_test },
 #endif
+#ifdef UC3_GROUP_ECC384
+    { "ECC384", ecc_test },
+#endif
+#ifdef UC3_GROUP_MLDSA44
+    { "ML-DSA-44", mldsa_test },
+#endif
 };
 
 static int run_tests(void)

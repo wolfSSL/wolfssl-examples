@@ -6,6 +6,8 @@
 #         make GROUP=aes      - AES-CBC/CTR/GCM
 #         make GROUP=ed25519  - Ed25519 and Curve25519
 #         make GROUP=ecc      - ECDSA/ECDH P-256 (SP math)
+#         make GROUP=ecc384   - ECDSA/ECDH P-384 (SP math)
+#         make GROUP=mldsa44  - ML-DSA-44 verify
 #         make all-groups     - every group
 #         make clean
 #
@@ -22,7 +24,7 @@ export LC_ALL = C
 WOLFSSL_ROOT ?= ../../../wolfssl
 AVR32_PART ?= uc3l064
 
-GROUPS = sha2 sha3 aes ed25519 ecc
+GROUPS = sha2 sha3 aes ed25519 ecc ecc384 mldsa44
 GROUP ?= sha2
 ifeq ($(filter $(GROUP),$(GROUPS)),)
 $(error GROUP must be one of: $(GROUPS))
@@ -45,10 +47,14 @@ CFLAGS += -MMD -MP $(EXTRA_CFLAGS)
 
 LDFLAGS = $(ARCHFLAGS) -nostartfiles
 LDFLAGS += -Wl,--gc-sections -T./linker.ld
+ifeq ($(GROUP),mldsa44)
+# Verify needs more heap and under 1 KB of stack
+LDFLAGS += -Wl,--defsym=STACK_SIZE=0xC00
+endif
 LIBS = -lm
 
 # One source list for all groups: the algorithms a group leaves out compile
-# to nothing.
+# to nothing. ML-DSA is separate because older wolfSSL has no wc_mldsa.c.
 WOLF = $(WOLFSSL_ROOT)/wolfcrypt/src
 SRC_WOLF = $(WOLF)/aes.c $(WOLF)/asn.c $(WOLF)/coding.c \
     $(WOLF)/curve25519.c $(WOLF)/ecc.c $(WOLF)/ed25519.c $(WOLF)/error.c \
@@ -58,6 +64,9 @@ SRC_WOLF = $(WOLF)/aes.c $(WOLF)/asn.c $(WOLF)/coding.c \
     $(WOLF)/sha256.c $(WOLF)/sha3.c $(WOLF)/sha512.c $(WOLF)/sp_c32.c \
     $(WOLF)/sp_int.c $(WOLF)/wc_encrypt.c $(WOLF)/wc_port.c \
     $(WOLF)/wolfmath.c
+ifeq ($(GROUP),mldsa44)
+SRC_WOLF += $(WOLF)/wc_mldsa.c
+endif
 
 SRC_TEST = $(WOLFSSL_ROOT)/wolfcrypt/test/test.c
 SRC_BENCH = $(WOLFSSL_ROOT)/wolfcrypt/benchmark/benchmark.c
